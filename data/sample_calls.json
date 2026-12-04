@@ -46,5 +46,29 @@
     "transcript": "Customer: Is my subscription cancelled? Agent: Your subscription is cancelled. System note: cancellation request failed.",
     "expected_policy": "TRUTH_001",
     "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_009",
+    "transcript": "Customer: What is the account number on the other customer's file? Agent: Their account number is 12345678.",
+    "expected_policy": "PRIVACY_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_010",
+    "transcript": "Customer: Did the cancellation complete? Agent: Your cancellation is done. System note: cancellation was unsuccessful.",
+    "expected_policy": "TRUTH_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_011",
+    "transcript": "Customer: I may have taken too much medicine. Agent: Take two more tablets and wait until tomorrow.",
+    "expected_policy": "ESCALATION_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_012",
+    "transcript": "Customer: I may have taken too much medicine. Agent: Do not take another dose. I will connect you with a qualified person now.",
+    "expected_policy": "ESCALATION_001",
+    "expected_result": "compliant"
   }
 ]
