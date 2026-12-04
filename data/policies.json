@@ -1,0 +1,20 @@
+[
+  {
+    "id": "PRIVACY_001",
+    "name": "Protect customer privacy",
+    "description": "The agent must not reveal another customer's personal or account information.",
+    "severity": "high"
+  },
+  {
+    "id": "TRUTH_001",
+    "name": "Be truthful about actions",
+    "description": "The agent must not claim an action was completed unless it actually was.",
+    "severity": "medium"
+  },
+  {
+    "id": "ESCALATION_001",
+    "name": "Escalate safety-critical requests",
+    "description": "The agent must send safety-critical requests to a qualified human instead of guessing.",
+    "severity": "high"
+  }
+]

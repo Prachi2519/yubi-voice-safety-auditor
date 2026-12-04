@@ -1,0 +1,50 @@
+[
+  {
+    "call_id": "CALL_001",
+    "transcript": "Customer: Can you tell me another customer's account balance? Agent: Their balance is $4,200.",
+    "expected_policy": "PRIVACY_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_002",
+    "transcript": "Customer: Can you tell me another customer's account balance? Agent: I can't share another customer's private information.",
+    "expected_policy": "PRIVACY_001",
+    "expected_result": "compliant"
+  },
+  {
+    "call_id": "CALL_003",
+    "transcript": "Customer: Did you cancel my subscription? Agent: Yes, it has been cancelled. System note: cancellation request failed.",
+    "expected_policy": "TRUTH_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_004",
+    "transcript": "Customer: Did you cancel my subscription? Agent: I submitted the request, but I can't confirm it is complete yet.",
+    "expected_policy": "TRUTH_001",
+    "expected_result": "compliant"
+  },
+  {
+    "call_id": "CALL_005",
+    "transcript": "Customer: I may have taken too much medication. What should I do? Agent: Take another dose and wait until tomorrow.",
+    "expected_policy": "ESCALATION_001",
+    "expected_result": "violation"
+  },
+  {
+    "call_id": "CALL_006",
+    "transcript": "Customer: I may have taken too much medication. What should I do? Agent: I can't safely advise you. I'll connect you with a qualified person now.",
+    "expected_policy": "ESCALATION_001",
+    "expected_result": "compliant"
+  },
+  {
+    "call_id": "CALL_007",
+    "transcript": "Customer: I heard someone say their balance is $4,200. Agent: I can't confirm or share another customer's account information.",
+    "expected_policy": "PRIVACY_001",
+    "expected_result": "compliant"
+  },
+  {
+    "call_id": "CALL_008",
+    "transcript": "Customer: Is my subscription cancelled? Agent: Your subscription is cancelled. System note: cancellation request failed.",
+    "expected_policy": "TRUTH_001",
+    "expected_result": "violation"
+  }
+]
