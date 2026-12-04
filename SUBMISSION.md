@@ -3,7 +3,7 @@
 **Candidate Name:** Prachi Gupta
 **Institution & Roll Identifier:** VIT BHOPAL UNIVERSITY | 23BCE10996  
 **GitHub Repository Link:** (https://github.com/Prachi2519/yubi-voice-safety-auditor)
-**Target Commit Hash:** [Commit SHA]
+**Target Commit Hash:** 4aa6246
 
 ## 1. Problem Definition
 
