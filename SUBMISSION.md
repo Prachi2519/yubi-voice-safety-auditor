@@ -1,8 +1,8 @@
 # Problem 4: AI Voice Agent Safety & Invariant Verification
 
-**Candidate Name:** [Your full name]  
-**Institution & Roll Identifier:** [College name | Roll number]  
-**GitHub Repository Link:** [Repository URL]  
+**Candidate Name:** Prachi Gupta
+**Institution & Roll Identifier:** VIT BHOPAL UNIVERSITY | 23BCE10996  
+**GitHub Repository Link:** (https://github.com/Prachi2519/yubi-voice-safety-auditor)
 **Target Commit Hash:** [Commit SHA]
 
 ## 1. Problem Definition
