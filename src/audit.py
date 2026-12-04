@@ -121,7 +121,7 @@ def audit_call(call, policies):
     }
 
 
-def audit_calls(calls, policies, max_workers=1):
+def audit_calls(calls, policies, max_workers=1, auditor=audit_call):
     """Audit a batch with bounded workers while preserving input order."""
     if not isinstance(max_workers, int) or isinstance(max_workers, bool) or max_workers < 1:
         raise ValueError("max_workers must be a positive integer")
@@ -129,6 +129,6 @@ def audit_calls(calls, policies, max_workers=1):
     if len(call_ids) != len(set(call_ids)):
         raise ValueError("batch call_id values must be unique")
     if max_workers == 1 or len(calls) < 2:
-        return [audit_call(call, policies) for call in calls]
+        return [auditor(call, policies) for call in calls]
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        return list(executor.map(lambda call: audit_call(call, policies), calls))
+        return list(executor.map(lambda call: auditor(call, policies), calls))

@@ -26,6 +26,21 @@ To audit a batch with a bounded worker pool:
 py src/main.py --workers 4
 ```
 
+## Optional semantic audit
+
+For broader wording coverage, the project also has an opt-in OpenAI Responses API backend with schema-constrained JSON output. It requires API access and a model ID available to your project. Use only synthetic transcripts unless you have authorization to send the call data to the selected provider. API use may incur charges.
+
+In PowerShell, enter credentials without placing the key in command history:
+
+```powershell
+$secureKey = Read-Host "OpenAI API key" -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
+$env:OPENAI_MODEL = Read-Host "Model ID available to your API project"
+py src/main.py --mode semantic --workers 4
+```
+
+If credentials are missing, the semantic backend routes calls to review; it never silently falls back to marking them safe. The model output is accepted only when its policy IDs are known and its evidence is an exact quote from an Agent turn. The optional API path is not live-benchmarked in this repository because no API key was available during development.
+
 ## Run automated checks
 
 ```powershell
@@ -38,7 +53,7 @@ py -m unittest discover -s tests -v
 py src/main.py --benchmark 100000
 ```
 
-The benchmark cycles through the small synthetic call set. It reports elapsed time, throughput, and p50/p95 per-audit latency. These measurements are a local rule-engine microbenchmark, not evidence of production performance.
+The benchmark builds 100,000 unique call records by cycling through the 12 synthetic transcripts. Compare the serial and threaded batch paths with `--workers 1` and `--workers 4`. It reports elapsed time, throughput, and a 1,000-call p50/p95 latency sample. These are local rule-engine microbenchmarks, not evidence of production performance.
 
 ## Execution flow
 
@@ -47,8 +62,8 @@ The benchmark cycles through the small synthetic call set. It reports elapsed ti
 3. Findings include the policy ID, severity, and matched trigger. Calls without an agent turn are routed to review. Batch results preserve input order; duplicate call IDs are rejected.
 4. `src/evaluation.py` compares audit results with expected labels after inference and reports accuracy, precision, recall, F1, and confusion counts.
 
-Expected labels are used only by evaluation; the auditor does not receive them.
+Expected labels are used only by evaluation; neither audit backend receives them. The reported 100% sample metrics apply only to rules mode and the included hand-authored examples.
 
 ## Current limits
 
-The detector uses configurable phrase rules, not a semantic model. It can miss paraphrases, sarcasm, transcription errors, and context outside the configured phrases. The included examples are synthetic and hand-authored. The worker pool is a batch primitive, not a durable production queue; the rule checks are CPU-bound and Python threads may not increase their throughput. No raw audio ingestion, live call streaming, 100,000-call/day service benchmark, or production safety guarantee is included.
+Rules mode uses configurable phrase rules and can miss paraphrases, sarcasm, transcription errors, and context outside the configured phrases. Semantic mode can assess broader wording but needs API credentials, may incur charges, and still requires independent validation. The included examples are synthetic and hand-authored. The worker pool is a batch primitive, not a durable production queue; the rule checks are CPU-bound and Python threads may not increase their throughput. No raw audio ingestion, live call streaming, durable queue, or production safety guarantee is included.
