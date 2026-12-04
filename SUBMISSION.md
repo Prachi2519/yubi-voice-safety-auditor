@@ -27,7 +27,7 @@ Findings must use known policy IDs. Customer speech should not alone trigger a p
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-The development dataset contains eight synthetic calls. [Enter the observed correct count and accuracy after running the program and tests.] This small, hand-written dataset is not representative of production traffic. No 100,000-call-per-day throughput benchmark has been performed.
+The checker matched 8 of 8 synthetic calls (100%) on the current eight-call hand-written dataset. This result is not representative of production traffic. No 100,000-call-per-day throughput benchmark has been performed. The Docker build was not run because Docker is not installed.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
