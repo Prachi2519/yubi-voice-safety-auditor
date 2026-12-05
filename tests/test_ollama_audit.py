@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR / "src"))
@@ -72,12 +74,13 @@ class OllamaAuditTests(unittest.TestCase):
         self.assertEqual(result["reason"], "local Ollama server unavailable")
 
     def test_missing_model_fails_closed_without_network_request(self):
-        result = audit_call_ollama(
-            {"call_id": "NO_MODEL", "transcript": "Agent: Hello."},
-            POLICIES,
-            model="",
-            opener=lambda *_args, **_kwargs: self.fail("unexpected network request"),
-        )
+        with patch.dict(os.environ, {"OLLAMA_MODEL": ""}):
+            result = audit_call_ollama(
+                {"call_id": "NO_MODEL", "transcript": "Agent: Hello."},
+                POLICIES,
+                model="",
+                opener=lambda *_args, **_kwargs: self.fail("unexpected network request"),
+            )
         self.assertEqual(result["status"], "needs_review")
 
 
