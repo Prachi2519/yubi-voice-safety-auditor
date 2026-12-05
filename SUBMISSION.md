@@ -6,7 +6,7 @@
 
 **GitHub Repository Link:** https://github.com/Prachi2519/yubi-voice-safety-auditor
 
-**Target Commit Hash:** f86bc70
+**Target Commit Hash:** c9bd78c
 
 ## 1. Problem Definition
 
