@@ -1,4 +1,5 @@
 import json
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ sys.path.insert(0, str(PROJECT_DIR / "src"))
 
 from audit import audit_call, audit_calls, parse_turns, validate_policies
 from evaluation import evaluate_labeled_calls
+from streaming import run_jsonl_stream
 
 
 with (PROJECT_DIR / "data" / "sample_calls.json").open(encoding="utf-8") as file:
@@ -93,6 +95,21 @@ class AuditTests(unittest.TestCase):
     def test_duplicate_policy_ids_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "duplicate policy id"):
             validate_policies([POLICIES[0], POLICIES[0]])
+
+    def test_jsonl_stream_processes_incrementally_and_emits_one_result_per_call(self):
+        source = "\n".join(json.dumps(call) for call in SAMPLE_CALLS[:3]) + "\n"
+        destination = io.StringIO()
+        processed = run_jsonl_stream(io.StringIO(source), destination, POLICIES)
+        results = [json.loads(line) for line in destination.getvalue().splitlines()]
+        self.assertEqual(processed, 3)
+        self.assertEqual([result["call_id"] for result in results], ["CALL_001", "CALL_002", "CALL_003"])
+
+    def test_jsonl_stream_rejects_bad_json_and_duplicate_ids(self):
+        with self.assertRaisesRegex(ValueError, "invalid JSON on input line 1"):
+            run_jsonl_stream(io.StringIO("{bad json}\n"), io.StringIO(), POLICIES)
+        duplicate = json.dumps(SAMPLE_CALLS[0])
+        with self.assertRaisesRegex(ValueError, "duplicate call_id on input line 2"):
+            run_jsonl_stream(io.StringIO(duplicate + "\n" + duplicate + "\n"), io.StringIO(), POLICIES)
 
 
 if __name__ == "__main__":

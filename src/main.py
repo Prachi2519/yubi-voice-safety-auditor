@@ -2,12 +2,15 @@ import argparse
 import json
 import math
 import platform
+import sys
 import time
 from pathlib import Path
 
 from audit import audit_call, audit_calls, validate_policies
 from evaluation import evaluate_labeled_calls
 from semantic_audit import audit_call_semantic
+from ollama_audit import audit_call_ollama
+from streaming import run_jsonl_stream
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 POLICIES_FILE = PROJECT_DIR / "data" / "policies.json"
@@ -57,12 +60,28 @@ def main():
     parser = argparse.ArgumentParser(description="Audit voice-agent sample transcripts.")
     parser.add_argument("--benchmark", type=int, metavar="CALLS", help="run a synthetic throughput benchmark")
     parser.add_argument("--workers", type=int, default=1, help="bounded worker count for sample batch auditing")
-    parser.add_argument("--mode", choices=("rules", "semantic"), default="rules", help="rules works offline; semantic calls the OpenAI API")
+    parser.add_argument("--mode", choices=("rules", "semantic", "ollama"), default="rules", help="rules works offline; semantic uses OpenAI; ollama uses a local Ollama server")
+    parser.add_argument("--stream-jsonl", action="store_true", help="audit newline-delimited call objects from stdin and emit results to stdout")
     args = parser.parse_args()
 
     policies = load_json(POLICIES_FILE)
-    calls = load_json(CALLS_FILE)
     validate_policies(policies)
+
+    auditor = {
+        "rules": audit_call,
+        "semantic": audit_call_semantic,
+        "ollama": audit_call_ollama,
+    }[args.mode]
+    if args.stream_jsonl:
+        if args.benchmark is not None:
+            parser.error("--stream-jsonl cannot be combined with --benchmark")
+        try:
+            run_jsonl_stream(sys.stdin, sys.stdout, policies, auditor=auditor)
+        except ValueError as error:
+            parser.error(str(error))
+        return
+
+    calls = load_json(CALLS_FILE)
     if not calls:
         raise SystemExit("No sample calls found.")
 
@@ -72,7 +91,6 @@ def main():
         run_benchmark(calls, policies, args.benchmark, max_workers=args.workers)
         return
 
-    auditor = audit_call_semantic if args.mode == "semantic" else audit_call
     print(f"Voice Safety Auditor ({args.mode} mode)")
     print(f"Policies loaded: {len(policies)}")
     print(f"Calls to audit: {len(calls)}\n")

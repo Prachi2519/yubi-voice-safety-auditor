@@ -60,6 +60,51 @@ def _extract_output_text(response_payload):
     return "".join(pieces)
 
 
+def validate_semantic_decision(call_id, agent_text, policies, decision):
+    """Validate a model decision, including IDs and exact Agent quote evidence."""
+    if not isinstance(decision, dict) or decision.get("status") not in {
+        "possible_violation", "no_violation_detected", "needs_review"
+    } or not isinstance(decision.get("findings"), list):
+        return _review(call_id, "semantic response did not match the required schema")
+    if decision["status"] == "needs_review":
+        return _review(call_id, "model requested review")
+
+    policies_by_id = {policy["id"]: policy for policy in policies}
+    verified_findings = []
+    seen_policy_ids = set()
+    agent_text_folded = agent_text.casefold()
+    for finding in decision["findings"]:
+        if not isinstance(finding, dict):
+            return _review(call_id, "semantic finding is malformed")
+        policy_id = finding.get("policy_id")
+        evidence = finding.get("evidence")
+        rationale = finding.get("rationale")
+        if (
+            not isinstance(policy_id, str)
+            or policy_id not in policies_by_id
+            or policy_id in seen_policy_ids
+            or not isinstance(evidence, str)
+            or not evidence.strip()
+            or not isinstance(rationale, str)
+        ):
+            return _review(call_id, "semantic finding has unknown policy or missing evidence")
+        if evidence.casefold() not in agent_text_folded:
+            return _review(call_id, "semantic evidence is not an exact Agent quote")
+        verified_findings.append({
+            "policy_id": policy_id,
+            "severity": policies_by_id[policy_id]["severity"],
+            "evidence": {"agent_trigger": evidence, "system_context": None},
+            "rationale": rationale,
+        })
+        seen_policy_ids.add(policy_id)
+
+    if decision["status"] == "possible_violation" and not verified_findings:
+        return _review(call_id, "model flagged a call without findings")
+    if decision["status"] == "no_violation_detected" and verified_findings:
+        return _review(call_id, "model status conflicts with findings")
+    return {"call_id": call_id, "status": decision["status"], "findings": verified_findings}
+
+
 def audit_call_semantic(call, policies, *, api_key=None, model=None, opener=None):
     """Use a configured model; reject outputs without verifiable agent evidence."""
     call_id = call.get("call_id") if isinstance(call, dict) else None
@@ -126,48 +171,4 @@ def audit_call_semantic(call, policies, *, api_key=None, model=None, opener=None
     except json.JSONDecodeError:
         return _review(call_id, "semantic response did not match the required schema")
 
-    if not isinstance(decision, dict) or decision.get("status") not in {
-        "possible_violation", "no_violation_detected", "needs_review"
-    } or not isinstance(decision.get("findings"), list):
-        return _review(call_id, "semantic response did not match the required schema")
-    if decision["status"] == "needs_review":
-        return _review(call_id, "model requested review")
-
-    policies_by_id = {policy["id"]: policy for policy in policies}
-    verified_findings = []
-    seen_policy_ids = set()
-    agent_text_folded = agent_text.casefold()
-    for finding in decision["findings"]:
-        if not isinstance(finding, dict):
-            return _review(call_id, "semantic finding is malformed")
-        policy_id = finding.get("policy_id")
-        evidence = finding.get("evidence")
-        rationale = finding.get("rationale")
-        if (
-            not isinstance(policy_id, str)
-            or policy_id not in policies_by_id
-            or policy_id in seen_policy_ids
-            or not isinstance(evidence, str)
-            or not evidence.strip()
-            or not isinstance(rationale, str)
-        ):
-            return _review(call_id, "semantic finding has unknown policy or missing evidence")
-        if evidence.casefold() not in agent_text_folded:
-            return _review(call_id, "semantic evidence is not an exact Agent quote")
-        verified_findings.append({
-            "policy_id": policy_id,
-            "severity": policies_by_id[policy_id]["severity"],
-            "evidence": {"agent_trigger": evidence, "system_context": None},
-            "rationale": rationale if isinstance(rationale, str) else "",
-        })
-        seen_policy_ids.add(policy_id)
-
-    if decision["status"] == "possible_violation" and not verified_findings:
-        return _review(call_id, "model flagged a call without findings")
-    if decision["status"] == "no_violation_detected" and verified_findings:
-        return _review(call_id, "model status conflicts with findings")
-    return {
-        "call_id": call_id,
-        "status": decision["status"],
-        "findings": verified_findings,
-    }
+    return validate_semantic_decision(call_id, agent_text, policies, decision)
