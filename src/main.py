@@ -3,6 +3,7 @@ import json
 import math
 import platform
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -56,9 +57,41 @@ def run_benchmark(calls, policies, total_calls, max_workers=1):
     print("This local synthetic batch microbenchmark excludes input generation, disk/network I/O, queueing, transcription, and model inference; it is not production capacity evidence.")
 
 
+def run_stream_benchmark(calls, policies, total_calls):
+    """Measure JSONL parse, SQLite deduplication, audit, and output file work."""
+    if total_calls <= 0:
+        raise ValueError("benchmark call count must be greater than zero")
+    with tempfile.TemporaryDirectory(prefix="voice-stream-benchmark-") as temporary_directory:
+        input_path = Path(temporary_directory) / "calls.jsonl"
+        output_path = Path(temporary_directory) / "results.jsonl"
+        with input_path.open("w", encoding="utf-8", newline="\n") as input_file:
+            for index in range(total_calls):
+                call = calls[index % len(calls)]
+                record = {"call_id": f"STREAM_BENCH_{index:09d}", "transcript": call["transcript"]}
+                input_file.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+        start = time.perf_counter()
+        with input_path.open(encoding="utf-8") as input_file, output_path.open("w", encoding="utf-8", newline="\n") as output_file:
+            processed = run_jsonl_stream(input_file, output_file, policies)
+        elapsed = time.perf_counter() - start
+        if processed != total_calls:
+            raise RuntimeError(f"stream processed {processed} of {total_calls} calls")
+        with output_path.open(encoding="utf-8") as output_file:
+            output_count = sum(1 for line in output_file if line.strip())
+        if output_count != total_calls:
+            raise RuntimeError(f"stream emitted {output_count} of {total_calls} results")
+    return {
+        "calls": total_calls,
+        "results": output_count,
+        "elapsed_seconds": elapsed,
+        "calls_per_second": total_calls / elapsed if elapsed else float("inf"),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Audit voice-agent sample transcripts.")
     parser.add_argument("--benchmark", type=int, metavar="CALLS", help="run a synthetic throughput benchmark")
+    parser.add_argument("--benchmark-stream", type=int, metavar="CALLS", help="benchmark the JSONL stream path with file I/O")
     parser.add_argument("--workers", type=int, default=1, help="bounded worker count for sample batch auditing")
     parser.add_argument("--mode", choices=("rules", "semantic", "ollama"), default="rules", help="rules works offline; semantic uses OpenAI; ollama uses a local Ollama server")
     parser.add_argument("--stream-jsonl", action="store_true", help="audit newline-delimited call objects from stdin and emit results to stdout")
@@ -73,8 +106,8 @@ def main():
         "ollama": audit_call_ollama,
     }[args.mode]
     if args.stream_jsonl:
-        if args.benchmark is not None:
-            parser.error("--stream-jsonl cannot be combined with --benchmark")
+        if args.benchmark is not None or args.benchmark_stream is not None:
+            parser.error("--stream-jsonl cannot be combined with a benchmark")
         try:
             run_jsonl_stream(sys.stdin, sys.stdout, policies, auditor=auditor)
         except ValueError as error:
@@ -86,9 +119,24 @@ def main():
         raise SystemExit("No sample calls found.")
 
     if args.benchmark is not None:
+        if args.benchmark_stream is not None:
+            parser.error("choose only one benchmark mode")
         if args.mode != "rules":
             parser.error("--benchmark only measures the local rules backend")
         run_benchmark(calls, policies, args.benchmark, max_workers=args.workers)
+        return
+
+    if args.benchmark_stream is not None:
+        if args.mode != "rules":
+            parser.error("--benchmark-stream only measures the local rules backend")
+        if args.workers != 1:
+            parser.error("--benchmark-stream runs one stream consumer and does not use --workers")
+        metrics = run_stream_benchmark(calls, policies, args.benchmark_stream)
+        print(f"Benchmark runtime: Python {platform.python_version()} on {platform.platform()}")
+        print(f"JSONL stream workload: {metrics['calls']} unique synthetic records; results verified={metrics['results']}")
+        print(f"Elapsed (pre-generated input file to verified output file): {metrics['elapsed_seconds']:.3f} seconds")
+        print(f"Throughput: {metrics['calls_per_second']:.1f} calls/second")
+        print("Includes JSONL parsing, temporary SQLite duplicate-ID checks, rules, and output-file writes; excludes input generation and is not a production capacity guarantee.")
         return
 
     print(f"Voice Safety Auditor ({args.mode} mode)")

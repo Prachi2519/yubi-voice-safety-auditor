@@ -76,6 +76,14 @@ py src/main.py --benchmark 100000
 
 The benchmark builds 100,000 unique call records by cycling through the 12 synthetic transcripts. Compare the serial and threaded batch paths with `--workers 1` and `--workers 4`. It reports elapsed time, throughput, and a 1,000-call p50/p95 latency sample. These are local rule-engine microbenchmarks, not evidence of production performance.
 
+To measure the JSONL stream path, including temporary SQLite duplicate-ID checks and file input/output, run:
+
+```powershell
+py src/main.py --benchmark-stream 100000
+```
+
+This pre-generates the input file, times the streaming audit, and verifies the output count. On the author's Windows 11 / Python 3.13.2 laptop, 100,000 records completed in 2.601 seconds (38,446 calls/second). It remains a local synthetic benchmark, not a durable-service or production-capacity result.
+
 ## Execution flow
 
 1. `src/main.py` loads and validates policies from `data/policies.json` and transcripts from `data/sample_calls.json`.

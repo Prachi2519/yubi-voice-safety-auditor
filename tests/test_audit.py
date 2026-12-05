@@ -9,6 +9,7 @@ sys.path.insert(0, str(PROJECT_DIR / "src"))
 
 from audit import audit_call, audit_calls, parse_turns, validate_policies
 from evaluation import evaluate_labeled_calls
+from main import run_stream_benchmark
 from streaming import run_jsonl_stream
 
 
@@ -110,6 +111,12 @@ class AuditTests(unittest.TestCase):
         duplicate = json.dumps(SAMPLE_CALLS[0])
         with self.assertRaisesRegex(ValueError, "duplicate call_id on input line 2"):
             run_jsonl_stream(io.StringIO(duplicate + "\n" + duplicate + "\n"), io.StringIO(), POLICIES)
+
+    def test_stream_benchmark_verifies_all_generated_results(self):
+        metrics = run_stream_benchmark(SAMPLE_CALLS, POLICIES, 25)
+        self.assertEqual(metrics["calls"], 25)
+        self.assertEqual(metrics["results"], 25)
+        self.assertGreater(metrics["calls_per_second"], 0)
 
 
 if __name__ == "__main__":
